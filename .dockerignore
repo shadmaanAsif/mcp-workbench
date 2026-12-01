@@ -1,0 +1,13 @@
+# Keep the build context small and stop local files leaking into the image.
+node_modules
+**/node_modules
+**/build
+**/.next
+.git
+.auth
+.env
+**/.env
+*.log
+*.tsbuildinfo
+docs
+constitution

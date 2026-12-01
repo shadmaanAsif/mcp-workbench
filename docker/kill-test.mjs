@@ -11,7 +11,9 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const PROXY = process.env.PROXY_URL ?? 'http://localhost:4790/mcp';
-const COMPOSE = fileURLToPath(new URL('./compose.scale.yml', import.meta.url));
+// Stage 13.1: COMPOSE_FILE and ISSUER_CLI let the same test run against the built image
+// (docker/compose.image.yml), where the code sits at build/ instead of packages/server/build/.
+const COMPOSE = fileURLToPath(new URL(process.env.COMPOSE_FILE ?? './compose.scale.yml', import.meta.url));
 const HEADERS = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' };
 
 const compose = (...args) => execFileSync('docker', ['compose', '-f', COMPOSE, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -26,7 +28,7 @@ async function waitListening(service, before) {
 }
 
 // Auth is on, so every request needs a token. The issuer service signs one for "alice".
-const ISSUER_CLI = 'packages/server/build/auth/issuer-cli.js';
+const ISSUER_CLI = process.env.ISSUER_CLI ?? 'packages/server/build/auth/issuer-cli.js';
 async function mintToken() {
   for (let attempt = 0; attempt < 30; attempt++) {
     try {
