@@ -16,6 +16,7 @@ x-server-env: &server-env
   MCP_SERVER_URL: http://localhost:4790/mcp
   MCP_MODE: stateful
   SESSION_STORE: redis
+  # With a password in the URL, mount it as a secret and set REDIS_URL_FILE instead (Stage 13.2).
   REDIS_URL: redis://redis:6379
   RESUMABLE_STREAMS: "1"
   AUTH_REQUIRED: "1"

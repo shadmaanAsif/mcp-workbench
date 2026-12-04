@@ -1,4 +1,7 @@
 import { spawn } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig, loadConfigOrExit } from '../src/config.js';
@@ -253,5 +256,43 @@ describe('the compiled server refuses a bad config (Stage 10.5)', () => {
     const { code, output } = await runServer({ NODE_ENV: 'production', AUTH_REQUIRED: '0' });
     expect(code).toBe(1);
     expect(output).toContain('AUTH_REQUIRED: must be 1 when NODE_ENV=production');
+  });
+});
+
+describe('secrets from files (Stage 13.2)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mcp-secret-'));
+  const secretFile = (text: string) => {
+    const path = join(dir, `s-${Math.random().toString(36).slice(2)}`);
+    writeFileSync(path, text);
+    return path;
+  };
+
+  it('reads REDIS_URL from REDIS_URL_FILE and trims the trailing newline', () => {
+    const REDIS_URL_FILE = secretFile('redis://:pw@redis:6379\n');
+    expect(loadConfig({ SESSION_STORE: 'redis', REDIS_URL_FILE }).redisUrl).toBe('redis://:pw@redis:6379');
+  });
+
+  it('lets the file win when REDIS_URL is also set', () => {
+    const REDIS_URL_FILE = secretFile('redis://from-file:6379');
+    const cfg = loadConfig({ SESSION_STORE: 'redis', REDIS_URL: 'redis://from-env:6379', REDIS_URL_FILE });
+    expect(cfg.redisUrl).toBe('redis://from-file:6379');
+  });
+
+  it('still validates the value read from the file', () => {
+    const REDIS_URL_FILE = secretFile('http://not-redis');
+    expect(problems({ SESSION_STORE: 'redis', REDIS_URL_FILE })).toEqual([
+      'REDIS_URL: must be a redis:// or rediss:// URL'
+    ]);
+  });
+
+  it('names the variable when the file cannot be read, and never prints the path or a value', () => {
+    const list = problems({ SESSION_STORE: 'redis', REDIS_URL_FILE: join(dir, 'missing') });
+    expect(list).toEqual(['REDIS_URL_FILE: cannot read the file it points to']);
+  });
+
+  it('treats an empty REDIS_URL_FILE as not set', () => {
+    expect(problems({ SESSION_STORE: 'redis', REDIS_URL_FILE: '' })).toEqual([
+      'REDIS_URL: is required when SESSION_STORE=redis'
+    ]);
   });
 });
