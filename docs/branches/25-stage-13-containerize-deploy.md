@@ -1,6 +1,6 @@
 # #25 — Stage 13: containerize and deploy (`25-stage-13-containerize-deploy`)
 
-**Status:** 13.1 (Dockerfile) and 13.2 (environment config) committed. 13.3 (TLS gateway) built and checked, not committed. 13.4 and 13.5 not started.
+**Status:** 13.1 (Dockerfile) and 13.2 (environment config) committed. 13.3 (TLS gateway) committed. 13.4 (CD pipeline) built and checked locally, not committed. 13.5 not started.
 
 Plan: [docs/plans/stage-13-containerize-deploy.md](../plans/stage-13-containerize-deploy.md) — five steps:
 13.1 Dockerfile · 13.2 env config · 13.3 gateway with TLS and no SSE buffering · 13.4 CD pipeline ·
@@ -288,3 +288,65 @@ Use Node 24 and Docker. Run these from the repo root.
 
 **Not checked:** a public certificate (the local CA only), HTTP/3, and a gateway on a host other than
 `localhost`.
+
+---
+
+## 13.4 CD pipeline and rollback
+
+**What changed.** A new workflow, `.github/workflows/cd.yml`, next to `ci.yml`. It has three jobs:
+- **`image`** (every pull request and every push to `main`): builds the image, tags it `sha-<7 characters of the
+  commit>`, then runs `docker/e2e-check.sh` on it. Nothing is pushed.
+- **`publish`** (only a push to `main`, and only after `image` passed): logs in to GitHub Container Registry and
+  pushes the image as `sha-<commit>` and `latest`.
+- **`rollback-check`** (only a manual run): pulls an earlier tag and runs the same `e2e-check.sh` on it.
+
+`docker/e2e-check.sh <image>` starts `compose.image.yml` with that image (through `MCP_IMAGE`, which 13.1 already
+added), checks the image does not run as root, runs the kill test, and always tears the stack down.
+
+**Rolling back** is starting the earlier image: set `MCP_IMAGE` to the earlier tag and run the stack. The manual
+workflow proves that tag still passes the same check before you rely on it.
+
+**Verified here:** the workflow is valid YAML with the three jobs and three triggers, and `e2e-check.sh` passes on
+an image given by tag (I tagged the dev image as an "earlier" tag to stand in for a rollback) and leaves no
+containers behind. **Not verified:** the workflow has not run on GitHub yet, so the registry login, the `gha`
+build cache and the push are untested until the branch is pushed.
+
+### New names and terms
+
+| Name | What it is |
+|---|---|
+| `.github/workflows/cd.yml` | The pipeline: build, check, publish, and the manual rollback check |
+| `docker/e2e-check.sh` | Runs the compose stack from a given image and runs the kill test on it |
+| `MCP_IMAGE` | The image the compose file runs; set by the script, defaults to `mcp-workbench:dev` |
+| `ghcr.io` | GitHub Container Registry, where the image is published |
+| `GITHUB_TOKEN` | A short-lived token GitHub gives every run; it logs in to the registry, so no secret is stored |
+| `permissions: packages: write` | Given only to `publish`; the other jobs cannot push |
+| `sha-<commit>` tag | The image tag from the commit, so any build can be found and rolled back to |
+| `workflow_dispatch` | Lets you start the workflow by hand and type in a tag |
+| `${GITHUB_REPOSITORY,,}` | The repository name in lower case, because registry names must be lower case |
+| `cache-from` / `cache-to: type=gha` | Reuse Docker build layers between runs through GitHub's cache |
+
+### Test it yourself (13.4)
+
+1. **Run the check on the local image.** Expect `KILL TEST PASSED` and `PASS  image runs as uid 1000`.
+   ```bash
+   docker build -t mcp-workbench:dev .
+   ```
+   ```bash
+   docker/e2e-check.sh mcp-workbench:dev
+   ```
+2. **Simulate a rollback.** Tag the image as an earlier version and check that tag. Expect the same pass.
+   ```bash
+   docker tag mcp-workbench:dev mcp-workbench:sha-earlier && docker/e2e-check.sh mcp-workbench:sha-earlier
+   ```
+3. **Nothing is left running.** Expect no output.
+   ```bash
+   docker ps --format '{{.Names}}' | grep mcp-workbench
+   ```
+4. **Clean up.**
+   ```bash
+   docker rmi mcp-workbench:sha-earlier
+   ```
+5. **After the branch is pushed:** the pull request shows an `image` check that passes. After the merge, the
+   package `mcp-workbench` appears under the repository's Packages with `latest` and `sha-<commit>` tags. To
+   roll back, run the **CD** workflow from the Actions tab and enter an earlier `sha-` tag.
