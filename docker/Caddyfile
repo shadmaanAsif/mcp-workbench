@@ -1,0 +1,37 @@
+# Stage 13.3: the TLS gateway. It replaces nginx (proxy.conf) when compose.tls.yml is used.
+{
+	# Certificates come from Caddy's own local CA, not a public one. That is right for a
+	# machine without a public name; on a real host, drop `local_certs` and `tls internal`
+	# and Caddy gets a public certificate by itself.
+	local_certs
+	# Inside the container: plain HTTP on 80 (only redirects), HTTPS on 4443.
+	http_port 80
+	https_port 4443
+	# Caddy's own http->https redirect drops the non-standard port (it sent clients to
+	# https://localhost/..., which nothing listens on), so the redirect is written out below.
+	auto_https disable_redirects
+}
+
+http://localhost {
+	redir https://localhost:4443{uri} 308
+}
+
+localhost:4443 {
+	tls internal
+
+	reverse_proxy {
+		# Ask Docker's DNS for every address behind `mcp-servers` and do it again every 2 s,
+		# so a restarted server is found again and both servers get traffic (the same job as
+		# the `resolver` + variable in proxy.conf).
+		dynamic a {
+			name mcp-servers
+			port 4768
+			refresh 2s
+		}
+		# Send each SSE event to the client as soon as it arrives, never hold it back.
+		flush_interval -1
+		# A dead server drops out quickly; retry the request on another one for up to 5 s.
+		lb_try_duration 5s
+		lb_try_interval 250ms
+	}
+}

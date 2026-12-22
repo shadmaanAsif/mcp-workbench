@@ -1,0 +1,44 @@
+# Stage 13.3: the image stack from compose.image.yml, behind a Caddy TLS gateway.
+#
+#   docker build -t mcp-workbench:dev .
+#   docker compose -f docker/compose.image.yml -f docker/compose.tls.yml up -d --wait
+#   ...
+#   docker compose -f docker/compose.image.yml -f docker/compose.tls.yml down -v
+#
+# HTTPS is on https://localhost:4443/mcp, and http://localhost:4780 redirects to it. The public
+# address is now https, so the server's MCP_SERVER_URL and the token audience must say so:
+# a token for http://localhost:4790/mcp would be refused (the audience would not match).
+# The nginx proxy of compose.image.yml moves to the `plain` profile, so it does not start.
+
+services:
+  proxy:
+    profiles: ["plain"]
+
+  issuer:
+    environment:
+      TOKEN_AUDIENCE: https://localhost:4443/mcp
+
+  server-a:
+    environment:
+      MCP_SERVER_URL: https://localhost:4443/mcp
+
+  server-b:
+    environment:
+      MCP_SERVER_URL: https://localhost:4443/mcp
+
+  gateway:
+    image: caddy:2
+    ports:
+      - "4443:4443"
+      - "4780:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      server-a:
+        condition: service_healthy
+      server-b:
+        condition: service_healthy
+
+volumes:
+  caddy-data:

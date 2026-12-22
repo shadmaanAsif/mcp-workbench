@@ -2,6 +2,7 @@
 // A bad value stops the server with a message that names the variable, so a
 // typo like AUTH_REQUIRED=true cannot silently leave the server open.
 // Messages never print the value itself, in case a variable ever holds a secret.
+import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import {
   DEFAULT_MAX_BODY_BYTES,
@@ -158,6 +159,29 @@ export type Config = {
 
 export const MCP_PATH = '/mcp';
 
+// Stage 13.2: settings that can hold a password may come from a file instead of the environment
+// (Docker and Kubernetes secrets are mounted as files). `REDIS_URL_FILE=/run/secrets/redis_url`
+// supplies REDIS_URL. When both are set the file wins. The file's text is trimmed, so a trailing
+// newline does not matter. Errors name the variable, never the path's content or the value.
+export const SECRET_FILE_VARIABLES = ['REDIS_URL'] as const;
+
+function withFileSecrets(env: Record<string, string | undefined>): Record<string, string | undefined> {
+  const out = { ...env };
+  const problems: string[] = [];
+  for (const name of SECRET_FILE_VARIABLES) {
+    const fileVar = `${name}_FILE`;
+    const path = env[fileVar]?.trim();
+    if (!path) continue;
+    try {
+      out[name] = readFileSync(path, 'utf8');
+    } catch {
+      problems.push(`${fileVar}: cannot read the file it points to`);
+    }
+  }
+  if (problems.length) throw new ConfigError(problems);
+  return out;
+}
+
 // An empty variable (`FOO=` in a .env file) counts as not set.
 function present(env: Record<string, string | undefined>): Record<string, string> {
   const out: Record<string, string> = {};
@@ -169,7 +193,7 @@ function present(env: Record<string, string | undefined>): Record<string, string
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
-  const parsed = schema.safeParse(present(env));
+  const parsed = schema.safeParse(present(withFileSecrets(env)));
   if (!parsed.success) {
     throw new ConfigError(parsed.error.issues.map((i) => `${i.path.join('.') || 'config'}: ${i.message}`));
   }
