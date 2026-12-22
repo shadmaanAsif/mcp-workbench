@@ -1,0 +1,224 @@
+[
+  {
+    "name": "add",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "number",
+          "description": "The first number"
+        },
+        "b": {
+          "type": "number",
+          "description": "The second number"
+        }
+      },
+      "required": [
+        "a",
+        "b"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "divide",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "number",
+          "description": "The numerator"
+        },
+        "b": {
+          "type": "number",
+          "description": "The denominator (must not be zero)"
+        }
+      },
+      "required": [
+        "a",
+        "b"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "get_diff",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Base ref, for example main"
+        },
+        "head": {
+          "default": "HEAD",
+          "description": "Head ref, for example a branch name. Defaults to HEAD",
+          "type": "string",
+          "minLength": 1
+        },
+        "root": {
+          "description": "Absolute path of the project to review (your open workspace folder). Defaults to the server's own choice",
+          "type": "string"
+        }
+      },
+      "required": [
+        "base"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "get_home_weather",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "get_weather",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90,
+          "description": "Latitude in decimal degrees"
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180,
+          "description": "Longitude in decimal degrees"
+        }
+      },
+      "required": [
+        "latitude",
+        "longitude"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "get_weather_batch",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "locations": {
+          "minItems": 1,
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "A label for the place, used in the results"
+              },
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "name",
+              "latitude",
+              "longitude"
+            ]
+          }
+        }
+      },
+      "required": [
+        "locations"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "read_file",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Path relative to the repo root, for example packages/server/src/http.ts"
+        },
+        "root": {
+          "description": "Absolute path of the project to review (your open workspace folder). Defaults to the server's own choice",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "run_checks",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "checks": {
+          "minItems": 1,
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "build",
+              "test",
+              "typecheck"
+            ]
+          },
+          "description": "Which checks to run, in order"
+        },
+        "root": {
+          "description": "Absolute path of the project to review (your open workspace folder). Defaults to the server's own choice",
+          "type": "string"
+        }
+      },
+      "required": [
+        "checks"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "set_home_location",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "A label for the place"
+        },
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        }
+      },
+      "required": [
+        "name",
+        "latitude",
+        "longitude"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  }
+]

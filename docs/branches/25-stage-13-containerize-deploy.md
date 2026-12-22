@@ -1,6 +1,6 @@
 # #25 — Stage 13: containerize and deploy (`25-stage-13-containerize-deploy`)
 
-**Status:** 13.1 (Dockerfile) and 13.2 (environment config) committed. 13.3 (TLS gateway) committed. 13.4 (CD pipeline) built and checked locally, not committed. 13.5 not started.
+**Status:** 13.1 (Dockerfile) and 13.2 (environment config) committed. 13.3 (TLS gateway) and 13.4 (CD pipeline) committed. 13.5 (tool versioning) built and checked, not committed.
 
 Plan: [docs/plans/stage-13-containerize-deploy.md](../plans/stage-13-containerize-deploy.md) — five steps:
 13.1 Dockerfile · 13.2 env config · 13.3 gateway with TLS and no SSE buffering · 13.4 CD pipeline ·
@@ -350,3 +350,71 @@ build cache and the push are untested until the branch is pushed.
 5. **After the branch is pushed:** the pull request shows an `image` check that passes. After the merge, the
    package `mcp-workbench` appears under the repository's Packages with `latest` and `sha-<commit>` tags. To
    roll back, run the **CD** workflow from the Actions tab and enter an earlier `sha-` tag.
+
+---
+
+## 13.5 Tool versioning policy
+
+**What changed.** A written policy, [docs/tool-versioning.md](../tool-versioning.md), and a test that enforces it.
+
+**What was already there.** `contract.test.ts` has snapshotted every tool since an earlier stage. That is not
+enough for this step: it fails on every change, safe or not, and `vitest -u` accepts a breaking change
+silently. So the plan's "a breaking change cannot slip in" was not true yet.
+
+**What was added.**
+- `tool-compat.test.ts` compares today's tools with `tool-baseline.json`, the committed promise to clients. It
+  fails only on a breaking change (tool removed, argument removed, type changed, newly required, enum value
+  removed). Adding a tool or an optional argument passes with no edit.
+- The baseline is not touched by `-u`. It is rewritten only with `UPDATE_TOOL_BASELINE=1`.
+- The policy: which changes are safe, how a breaking one is made (add a `_v2` tool, mark the old one
+  `Deprecated:`, keep it 30 days, then remove it), and that an earlier image tag still has the old tool.
+
+**Proved with a real change.** I made `add`'s `b` a string. Without `-u`, both the snapshot and the compat
+test failed. With `-u`, the snapshot "passed" because it rewrote itself, and the compat test still failed with
+`add.b: type changed from "number" to "string"`. I then restored the file.
+
+**Decision for you:** the 30-day window is my proposal, not something the plan fixed. Change it in the doc if
+you want a different one.
+
+**Limits.** The test checks tool inputs only. A changed return shape is listed as breaking in the policy but
+is not tested. Prompts and resources stay covered by the snapshot alone.
+
+### New names and terms
+
+| Name | What it is |
+|---|---|
+| `docs/tool-versioning.md` | The policy: safe versus breaking changes, and how to make a breaking one |
+| `tool-compat.test.ts` | Fails when today's tools break a promise in the baseline |
+| `tool-baseline.json` | A committed copy of every tool's name and input schema: what clients were promised |
+| `breakingChanges(baseline, now)` | The function that lists every breaking difference between two tool lists |
+| `UPDATE_TOOL_BASELINE=1` | Rewrites the baseline from the current tools. Used only when a deprecated tool is finally removed |
+| Deprecation window | How long an old tool stays after it is marked `Deprecated:`; 30 days here |
+| `_v2` | The naming habit for the replacement of a tool that needs a breaking change |
+
+### Test it yourself (13.5)
+
+Use Node 24, from the repo root.
+
+1. **The suite passes.** Expect `432 passed | 24 skipped`.
+   ```bash
+   pnpm test
+   ```
+2. **Break a tool on purpose.** Make `b` in `add` a string. Expect two failures, including
+   `add.b: type changed from "number" to "string"`.
+   ```bash
+   sed -i '' "149s/z.number()/z.string()/" packages/server/src/create-server.ts
+   ```
+   ```bash
+   pnpm --filter @mcp-workbench/server exec vitest run test/tool-compat.test.ts test/contract.test.ts
+   ```
+3. **`-u` does not hide it.** Put `-u` last. Expect the snapshot to pass and the compat test to still fail.
+   ```bash
+   pnpm --filter @mcp-workbench/server exec vitest run test/tool-compat.test.ts test/contract.test.ts -u
+   ```
+4. **Undo both changes.** Expect a clean `git status`.
+   ```bash
+   git checkout packages/server/src/create-server.ts packages/server/test/__snapshots__/contract.test.ts.snap
+   ```
+5. **A safe change passes.** Add an optional argument to `add`, for example `note: z.string().optional()` after
+   line 149. Expect the compat test to pass and only the snapshot to fail until `-u`. Undo it with the same
+   `git checkout` as step 4.
