@@ -76,7 +76,7 @@ Every branch gets a global sequence number, and every numbered branch has its ow
 | 22 | [`22-stage-12-observability`](docs/branches/22-stage-12-observability.md) | Stage 12: structured logs, health and readiness, metrics, traces and graceful shutdown (all five steps built). |
 | 23 | [`23-rename-project`](docs/branches/23-rename-project.md) | Rename to MCP Workbench (packages, scripts, dashboard title, tracing service name). No behaviour change. |
 | 24 | [`24-bump-next`](docs/branches/24-bump-next.md) | Bump Next.js to 16.4.6 so the web build stops failing the security check. No behaviour change. |
-| 25 | [`25-stage-13-containerize-deploy`](docs/branches/25-stage-13-containerize-deploy.md) | Stage 13: containerize and deploy (plan written; no step built yet). |
+| 25 | [`25-stage-13-containerize-deploy`](docs/branches/25-stage-13-containerize-deploy.md) | Stage 13: containerize and deploy (all five steps built). |
 
 > **Branch numbering:** every new branch — a numbered stage or a side exploration — gets the next global sequence number (`NN-description`), so the branch list alone shows true creation order, not just which stages happen to be numbered. `stage-1-basic-server` and `explore-mcp-client` predate the convention (they are #1 and #2) and keep their original names. #3 turned out to be a side exploration rather than Stage 2, which is why the counter is global and does not reserve numbers for stages in advance. Adding a branch means adding its file in `docs/branches/` and a row to the table above.
 
@@ -130,7 +130,7 @@ flowchart TB
         direction LR
         D1["12.1<br/>Structured logs<br/>with session id"] --> D2["12.2<br/>Health and<br/>readiness"] --> D3["12.3<br/>Metrics"] --> D4["12.4<br/>OpenTelemetry<br/>traces"] --> D5["12.5<br/>Graceful<br/>shutdown"] --> D6["12.6<br/>Proxy finds<br/>servers by name"]
     end
-    subgraph S13["Stage 13 - Containerize and deploy (planned)"]
+    subgraph S13["Stage 13 - Containerize and deploy (built, not merged)"]
         direction LR
         E1["13.1<br/>Dockerfile"] --> E2["13.2<br/>Env config"] --> E3["13.3<br/>Gateway, TLS,<br/>no SSE buffering"] --> E4["13.4<br/>CD pipeline"] --> E5["13.5<br/>Tool versioning<br/>policy"]
     end
@@ -139,7 +139,7 @@ flowchart TB
     classDef current fill:#fef3c7,stroke:#d97706,color:#78350f
     classDef planned fill:#e0e7ff,stroke:#6366f1,color:#312e81
     class A1,A2,A3,A4,A5,B1,B2,B3,B4,B5,C1,C2,C3,C4,D1,D2,D3,D4,D5,D6 built
-    class E1,E2,E3,E4,E5 planned
+    class E1,E2,E3,E4,E5 current
 ```
 
 **Phase 3: Build the client.** Its steps are written when Phase 2 ends, so only the stages are shown.
@@ -221,4 +221,4 @@ Side branches that may come up during Phase 2 (not stages): background checks (s
 
 Stages, in order, with steps to be written when Phase 2 ends: **14** a client library (reconnect, the `401` flow) · **15** an LLM agent loop that calls tools · **16** client features (roots, sampling, elicitation) · **17** several servers at once · **18** the web UI on top of the library.
 
-**Where we are:** Phase 1 is done: Stages 1–8 are merged (Stage 8 on #16, 145 tests), along with side explorations #2, #3 and #6–#9. Phase 2 is in progress: Stages 9, 10, 11 and 12 are merged (#18, #20, #21 and #22), the project was renamed to MCP Workbench (#23), the Next.js build fix is merged (#24), and Stage 13 (containerize and deploy) has its plan written on branch 25 with no step built yet. Phases 2 and 3 are the plan, not a promise of exact detail.
+**Where we are:** Phase 1 is done: Stages 1–8 are merged (Stage 8 on #16, 145 tests), along with side explorations #2, #3 and #6–#9. Phase 2 is in progress: Stages 9, 10, 11 and 12 are merged (#18, #20, #21 and #22), the project was renamed to MCP Workbench (#23), the Next.js build fix is merged (#24), and Stage 13 (containerize and deploy) has all five steps built on branch 25, not merged yet. Phases 2 and 3 are the plan, not a promise of exact detail.

@@ -1,6 +1,6 @@
 # #25 — Stage 13: containerize and deploy (`25-stage-13-containerize-deploy`)
 
-**Status:** 13.1 (Dockerfile) and 13.2 (environment config) committed. 13.3 (TLS gateway) and 13.4 (CD pipeline) committed. 13.5 (tool versioning) built and checked, not committed.
+**Status:** all five steps committed: 13.1 (Dockerfile), 13.2 (environment config), 13.3 (TLS gateway), 13.4 (CD pipeline) and 13.5 (tool versioning). Not merged.
 
 Plan: [docs/plans/stage-13-containerize-deploy.md](../plans/stage-13-containerize-deploy.md) — five steps:
 13.1 Dockerfile · 13.2 env config · 13.3 gateway with TLS and no SSE buffering · 13.4 CD pipeline ·

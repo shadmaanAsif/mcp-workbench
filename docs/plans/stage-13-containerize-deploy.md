@@ -1,6 +1,6 @@
 # Plan: Stage 13, containerize and deploy
 
-**Phase 2, stage 5 of 5.** Branch: `25-stage-13-containerize-deploy`. Status: planned, no code yet.
+**Phase 2, stage 5 of 5.** Branch: `25-stage-13-containerize-deploy`. Status: all five steps built, not merged.
 
 ## Goal
 
